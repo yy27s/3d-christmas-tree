@@ -529,10 +529,10 @@
     <div class="sub-row">
       <div class="ornament-group" id="ornament-group">
         <span class="sub-label">挂饰</span>
-        <button class="orn-btn active" type="button" data-ornament="glow">✨ 光球</button>
-        <button class="orn-btn" type="button" data-ornament="star">⭐ 星芒</button>
-        <button class="orn-btn" type="button" data-ornament="crystal">💎 菱钻</button>
-        <button class="orn-btn" type="button" data-ornament="gift">🎁 礼盒</button>
+        <button class="orn-btn active" type="button" data-ornament="glow">🔴 彩球</button>
+        <button class="orn-btn" type="button" data-ornament="star">⭐ 立体星</button>
+        <button class="orn-btn" type="button" data-ornament="crystal">💎 水晶棱</button>
+        <button class="orn-btn" type="button" data-ornament="gift">🎁 丝带礼盒</button>
       </div>
       <div class="speed-control">
         <span class="sub-label">转速</span>
@@ -728,6 +728,16 @@
       const treeGroup = new THREE.Group();
       scene.add(treeGroup);
 
+      // Scene Lights for 3D Ornaments
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambientLight);
+      const keyLight = new THREE.DirectionalLight(0xfff4d6, 1.5);
+      keyLight.position.set(10, 14, 12);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.8);
+      rimLight.position.set(-10, 6, -10);
+      scene.add(rimLight);
+
       // 1. Main Spiral Tree Particles
       const TREE_PARTICLE_COUNT = 3200;
       const treeGeo = new THREE.BufferGeometry();
@@ -806,68 +816,227 @@
       const ribbonPoints = new THREE.Points(ribbonGeo, ribbonMat);
       treeGroup.add(ribbonPoints);
 
-      // 3. Glowing Ornaments
-      const ORNAMENT_COUNT = 75;
-      const ornamentGeo = new THREE.BufferGeometry();
-      const ornamentPositions = new Float32Array(ORNAMENT_COUNT * 3);
-      const ornamentColors = new Float32Array(ORNAMENT_COUNT * 3);
+      // 3. Real 3D Ornaments (Glossy Baubles, 3D Stars, Faceted Crystals, Ribbon Gift Boxes)
+      const ORNAMENT_COUNT = 48;
       const ornamentSeeds = [];
-
-      for (let i = 0; i < ORNAMENT_COUNT; i++) {
-        const p = 0.08 + Math.random() * 0.84;
-        const y = TREE_BASE_Y + p * TREE_HEIGHT;
-        const r = (1 - p) * MAX_RADIUS * 0.96;
-        const angle = Math.random() * Math.PI * 2;
-        ornamentPositions[i * 3] = Math.cos(angle) * r;
-        ornamentPositions[i * 3 + 1] = y;
-        ornamentPositions[i * 3 + 2] = Math.sin(angle) * r;
-        ornamentSeeds.push(Math.random());
-      }
-      ornamentGeo.setAttribute('position', new THREE.BufferAttribute(ornamentPositions, 3));
-      ornamentGeo.setAttribute('color', new THREE.BufferAttribute(ornamentColors, 3));
-
-      const ornamentMat = new THREE.PointsMaterial({
-        size: 0.88,
-        map: glowTex,
-        vertexColors: true,
-        transparent: true,
-        opacity: 1,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const ornamentPoints = new THREE.Points(ornamentGeo, ornamentMat);
-      treeGroup.add(ornamentPoints);
-
+      const baubleGroup = new THREE.Group();
+      const starOrnGroup = new THREE.Group();
       const crystalGroup = new THREE.Group();
       const giftGroup = new THREE.Group();
+
+      baubleGroup.visible = true;
+      starOrnGroup.visible = false;
       crystalGroup.visible = false;
       giftGroup.visible = false;
+
+      treeGroup.add(baubleGroup);
+      treeGroup.add(starOrnGroup);
       treeGroup.add(crystalGroup);
       treeGroup.add(giftGroup);
 
-      const crystalGeom = new THREE.OctahedronGeometry(0.24, 0);
-      const giftGeom = new THREE.BoxGeometry(0.32, 0.32, 0.32);
-      const crystalMeshes = [];
-      const giftMeshes = [];
+      // Shared high-resolution geometries
+      const baubleSphereGeom = new THREE.SphereGeometry(0.21, 24, 24);
+      const baubleCapGeom = new THREE.CylinderGeometry(0.055, 0.07, 0.07, 12);
+      const goldCapMat = new THREE.MeshBasicMaterial({
+        color: 0xffe58f,
+        transparent: true,
+        opacity: 0.95
+      });
+
+      const miniStarShape = new THREE.Shape();
+      for (let k = 0; k < 10; k++) {
+        const sr = k % 2 === 0 ? 0.25 : 0.105;
+        const sa = (k * Math.PI) / 5 + Math.PI / 2;
+        const sx = Math.cos(sa) * sr;
+        const sy = Math.sin(sa) * sr;
+        if (k === 0) miniStarShape.moveTo(sx, sy);
+        else miniStarShape.lineTo(sx, sy);
+      }
+      miniStarShape.closePath();
+      const miniStarGeom = new THREE.ExtrudeGeometry(miniStarShape, {
+        depth: 0.07,
+        bevelEnabled: true,
+        bevelThickness: 0.028,
+        bevelSize: 0.022,
+        bevelSegments: 3
+      });
+      miniStarGeom.center();
+      const miniStarEdgesGeom = new THREE.EdgesGeometry(miniStarGeom, 25);
+
+      const crystalGeom = new THREE.OctahedronGeometry(0.2, 0);
+      const crystalEdgesGeom = new THREE.EdgesGeometry(crystalGeom);
+
+      const giftBoxGeom = new THREE.BoxGeometry(0.3, 0.26, 0.3);
+      const giftEdgesGeom = new THREE.EdgesGeometry(giftBoxGeom);
+      const ribbonXGeom = new THREE.BoxGeometry(0.312, 0.272, 0.055);
+      const ribbonZGeom = new THREE.BoxGeometry(0.055, 0.272, 0.312);
+      const bowLoopGeom = new THREE.TorusGeometry(0.052, 0.015, 10, 18);
+      const giftRibbonMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3b0,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending
+      });
+
+      const baubleMainMats = [];
+      const baubleHaloMats = [];
+      const starOrnMats = [];
+      const starHaloMats = [];
+      const crystalMats = [];
+      const crystalEdgeMats = [];
+      const giftBoxMats = [];
+      const giftEdgeMats = [];
+
+      const baubleItems = [];
+      const starOrnItems = [];
+      const crystalItems = [];
+      const giftItems = [];
 
       for (let i = 0; i < ORNAMENT_COUNT; i++) {
-        const ox = ornamentPositions[i * 3];
-        const oy = ornamentPositions[i * 3 + 1];
-        const oz = ornamentPositions[i * 3 + 2];
+        const p = 0.08 + (i / ORNAMENT_COUNT) * 0.82;
+        const oy = TREE_BASE_Y + p * TREE_HEIGHT;
+        const or = (1 - p) * MAX_RADIUS * 1.01;
+        const angle = i * 2.39996;
+        const ox = Math.cos(angle) * or;
+        const oz = Math.sin(angle) * or;
+        ornamentSeeds.push(Math.random());
 
-        const cMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
-        const cMesh = new THREE.Mesh(crystalGeom, cMat);
-        cMesh.position.set(ox, oy, oz);
-        cMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
-        crystalGroup.add(cMesh);
-        crystalMeshes.push(cMesh);
+        // 1) Luminous Jewel-Glass Bauble + Additive Light Halo
+        const bMat = new THREE.MeshPhongMaterial({
+          color: 0xff4d6d,
+          shininess: 160,
+          specular: 0xffffff,
+          transparent: true,
+          opacity: 0.78,
+          emissive: 0x440011,
+          emissiveIntensity: 0.75
+        });
+        const bHaloMat = new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xff4d6d,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        baubleMainMats.push(bMat);
+        baubleHaloMats.push(bHaloMat);
 
-        const gMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
-        const gMesh = new THREE.Mesh(giftGeom, gMat);
-        gMesh.position.set(ox, oy, oz);
-        gMesh.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
-        giftGroup.add(gMesh);
-        giftMeshes.push(gMesh);
+        const bHolder = new THREE.Group();
+        bHolder.add(new THREE.Mesh(baubleSphereGeom, bMat));
+        const bCap = new THREE.Mesh(baubleCapGeom, goldCapMat);
+        bCap.position.y = 0.21;
+        bHolder.add(bCap);
+        const bHalo = new THREE.Sprite(bHaloMat);
+        bHalo.scale.set(0.95, 0.95, 1);
+        bHolder.add(bHalo);
+        bHolder.position.set(ox, oy, oz);
+        baubleGroup.add(bHolder);
+        baubleItems.push(bHolder);
+
+        // 2) Luminous 3D Star + Soft Aura
+        const sMat = new THREE.MeshPhongMaterial({
+          color: 0xffd700,
+          shininess: 150,
+          specular: 0xffffff,
+          transparent: true,
+          opacity: 0.85,
+          emissive: 0x554400,
+          emissiveIntensity: 0.8
+        });
+        const sHaloMat = new THREE.SpriteMaterial({
+          map: starTex,
+          color: 0xffd700,
+          transparent: true,
+          opacity: 0.7,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        starOrnMats.push(sMat);
+        starHaloMats.push(sHaloMat);
+
+        const sHolder = new THREE.Group();
+        sHolder.add(new THREE.Mesh(miniStarGeom, sMat));
+        const sEdge = new THREE.LineSegments(miniStarEdgesGeom, new THREE.LineBasicMaterial({
+          color: 0xfffbeb,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending
+        }));
+        sHolder.add(sEdge);
+        const sHalo = new THREE.Sprite(sHaloMat);
+        sHalo.scale.set(0.95, 0.95, 1);
+        sHolder.add(sHalo);
+        sHolder.position.set(ox, oy, oz);
+        sHolder.rotation.y = angle;
+        starOrnGroup.add(sHolder);
+        starOrnItems.push(sHolder);
+
+        // 3) Translucent Faceted Crystal + Glowing Wireframe Edges
+        const cMat = new THREE.MeshPhongMaterial({
+          color: 0x7dd3fc,
+          shininess: 180,
+          specular: 0xffffff,
+          flatShading: true,
+          transparent: true,
+          opacity: 0.52,
+          emissive: 0x114466,
+          emissiveIntensity: 0.7
+        });
+        const cEdgeMat = new THREE.LineBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending
+        });
+        crystalMats.push(cMat);
+        crystalEdgeMats.push(cEdgeMat);
+
+        const cHolder = new THREE.Group();
+        cHolder.add(new THREE.Mesh(crystalGeom, cMat));
+        cHolder.add(new THREE.LineSegments(crystalEdgesGeom, cEdgeMat));
+        cHolder.scale.set(0.85, 1.55, 0.85);
+        cHolder.position.set(ox, oy, oz);
+        cHolder.rotation.y = angle;
+        crystalGroup.add(cHolder);
+        crystalItems.push(cHolder);
+
+        // 4) Luminous Holographic Gift Box + Glowing Edges + Ribbon
+        const gMat = new THREE.MeshPhongMaterial({
+          color: 0xef4444,
+          shininess: 120,
+          specular: 0xffffff,
+          transparent: true,
+          opacity: 0.55,
+          emissive: 0x440808,
+          emissiveIntensity: 0.65
+        });
+        const gEdgeMat = new THREE.LineBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+        giftBoxMats.push(gMat);
+        giftEdgeMats.push(gEdgeMat);
+
+        const gHolder = new THREE.Group();
+        gHolder.add(new THREE.Mesh(giftBoxGeom, gMat));
+        gHolder.add(new THREE.LineSegments(giftEdgesGeom, gEdgeMat));
+        gHolder.add(new THREE.Mesh(ribbonXGeom, giftRibbonMat));
+        gHolder.add(new THREE.Mesh(ribbonZGeom, giftRibbonMat));
+        const bow1 = new THREE.Mesh(bowLoopGeom, giftRibbonMat);
+        bow1.position.set(0.038, 0.16, 0);
+        bow1.rotation.y = Math.PI / 4;
+        const bow2 = new THREE.Mesh(bowLoopGeom, giftRibbonMat);
+        bow2.position.set(-0.038, 0.16, 0);
+        bow2.rotation.y = -Math.PI / 4;
+        gHolder.add(bow1);
+        gHolder.add(bow2);
+        gHolder.position.set(ox, oy, oz);
+        gHolder.rotation.set(0.12, angle, 0.08);
+        giftGroup.add(gHolder);
+        giftItems.push(gHolder);
       }
 
       // 4. Tree Top 3D Star & Halo
@@ -941,6 +1110,92 @@
       });
       const ringPoints = new THREE.Points(ringGeo, ringMat);
       treeGroup.add(ringPoints);
+
+      // 5b. Luminous Crystal-Glass Gift Boxes Cluster at Tree Base Center
+      const baseGiftsGroup = new THREE.Group();
+      treeGroup.add(baseGiftsGroup);
+      const groundY = TREE_BASE_Y - 0.25;
+
+      // Soft warm ground aura under the gifts
+      const baseGlowMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const baseGlowSprite = new THREE.Sprite(baseGlowMat);
+      baseGlowSprite.position.set(0, groundY + 0.35, 0.2);
+      baseGlowSprite.scale.set(5.2, 2.2, 1);
+      baseGiftsGroup.add(baseGlowSprite);
+
+      const GIFT_SPECS = [
+        // [w, h, d, x, z, rotY, boxColor, ribbonColor]
+        [1.12, 0.88, 1.12, -0.55, 0.42, 0.28, 0xef4444, 0xfef08a],   // Hero crimson & champagne gold
+        [1.30, 0.64, 0.92, 0.92, 0.52, -0.35, 0x10b981, 0xfffbeb],   // Wide emerald & warm white
+        [0.84, 1.12, 0.84, 0.14, -0.82, 0.52, 0xf59e0b, 0xfffbeb],   // Tall amber gold & ivory
+        [0.78, 0.60, 0.78, -1.32, -0.44, -0.42, 0x38bdf8, 0xe0f2fe], // Medium ice blue & silver
+        [0.70, 0.52, 0.70, 1.42, -0.62, 0.65, 0xfef2f2, 0xfca5a5],   // Translucent pearl & rose
+        [0.58, 0.74, 0.58, -0.34, 1.38, -0.18, 0xf472b6, 0xfef08a],  // Front rose & gold
+        [0.54, 0.42, 0.54, 0.62, 1.36, 0.42, 0xfb7185, 0xfffbeb]     // Front small coral
+      ];
+
+      GIFT_SPECS.forEach(([w, h, d, gx, gz, rotY, bCol, rCol]) => {
+        const boxGroup = new THREE.Group();
+        const boxGeo = new THREE.BoxGeometry(w, h, d);
+        const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+
+        const bMat = new THREE.MeshPhongMaterial({
+          color: bCol,
+          shininess: 150,
+          specular: 0xffffff,
+          transparent: true,
+          opacity: 0.48,
+          emissive: bCol,
+          emissiveIntensity: 0.45
+        });
+
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: rCol,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending
+        });
+
+        const rMat = new THREE.MeshBasicMaterial({
+          color: rCol,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+
+        boxGroup.add(new THREE.Mesh(boxGeo, bMat));
+        boxGroup.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+        // Glowing crossed ribbon bands
+        const ribWidth = Math.min(w, d) * 0.13;
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, ribWidth), rMat);
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(ribWidth, h + 0.02, d + 0.02), rMat);
+        boxGroup.add(rib1);
+        boxGroup.add(rib2);
+
+        // Crisp glowing bow on top
+        const bowSize = Math.min(w, d) * 0.15;
+        const bowGeo = new THREE.TorusGeometry(bowSize, bowSize * 0.28, 12, 20);
+        const bowA = new THREE.Mesh(bowGeo, rMat);
+        bowA.position.set(bowSize * 0.65, h / 2 + bowSize * 0.42, 0);
+        bowA.rotation.set(0.35, Math.PI / 4, 0);
+        const bowB = new THREE.Mesh(bowGeo, rMat);
+        bowB.position.set(-bowSize * 0.65, h / 2 + bowSize * 0.42, 0);
+        bowB.rotation.set(0.35, -Math.PI / 4, 0);
+        boxGroup.add(bowA);
+        boxGroup.add(bowB);
+
+        boxGroup.position.set(gx, groundY + h / 2, gz);
+        boxGroup.rotation.y = rotY;
+        baseGiftsGroup.add(boxGroup);
+      });
 
       // 6. 3D Falling Snowflakes
       const SNOW_COUNT = 1100;
@@ -1148,16 +1403,27 @@
         }
         colorAttr.needsUpdate = true;
 
-        const ornColorAttr = ornamentGeo.attributes.color;
         for (let i = 0; i < ORNAMENT_COUNT; i++) {
           const palette = theme.ornamentColors;
           const idx = Math.floor(ornamentSeeds[i] * palette.length);
           tempColor.setHex(palette[idx]);
-          ornColorAttr.setXYZ(i, tempColor.r, tempColor.g, tempColor.b);
-          crystalMeshes[i].material.color.copy(tempColor);
-          giftMeshes[i].material.color.copy(tempColor);
+
+          baubleMainMats[i].color.copy(tempColor);
+          baubleMainMats[i].emissive.copy(tempColor).multiplyScalar(0.55);
+          baubleHaloMats[i].color.copy(tempColor);
+
+          starOrnMats[i].color.copy(tempColor);
+          starOrnMats[i].emissive.copy(tempColor).multiplyScalar(0.6);
+          starHaloMats[i].color.copy(tempColor);
+
+          crystalMats[i].color.copy(tempColor);
+          crystalMats[i].emissive.copy(tempColor).multiplyScalar(0.5);
+          crystalEdgeMats[i].color.copy(tempColor).lerp(new THREE.Color(0xffffff), 0.45);
+
+          giftBoxMats[i].color.copy(tempColor);
+          giftBoxMats[i].emissive.copy(tempColor).multiplyScalar(0.45);
+          giftEdgeMats[i].color.setHex(theme.ribbonColor);
         }
-        ornColorAttr.needsUpdate = true;
 
         ribbonMat.color.setHex(theme.ribbonColor);
         starMeshMat.color.setHex(theme.starColor);
@@ -1376,29 +1642,10 @@
         btn.classList.add('active');
         ornamentStyle = btn.getAttribute('data-ornament');
 
-        if (ornamentStyle === 'glow') {
-          ornamentPoints.visible = true;
-          ornamentMat.map = glowTex;
-          ornamentMat.size = 0.88;
-          ornamentMat.needsUpdate = true;
-          crystalGroup.visible = false;
-          giftGroup.visible = false;
-        } else if (ornamentStyle === 'star') {
-          ornamentPoints.visible = true;
-          ornamentMat.map = starTex;
-          ornamentMat.size = 1.05;
-          ornamentMat.needsUpdate = true;
-          crystalGroup.visible = false;
-          giftGroup.visible = false;
-        } else if (ornamentStyle === 'crystal') {
-          ornamentPoints.visible = false;
-          crystalGroup.visible = true;
-          giftGroup.visible = false;
-        } else if (ornamentStyle === 'gift') {
-          ornamentPoints.visible = false;
-          crystalGroup.visible = false;
-          giftGroup.visible = true;
-        }
+        baubleGroup.visible = ornamentStyle === 'glow';
+        starOrnGroup.visible = ornamentStyle === 'star';
+        crystalGroup.visible = ornamentStyle === 'crystal';
+        giftGroup.visible = ornamentStyle === 'gift';
       });
 
       document.getElementById('snow-btn').addEventListener('click', function () {
@@ -1482,16 +1729,7 @@
           treeGroup.rotation.y += 0.0042 * rotateSpeed;
         }
 
-        if (crystalGroup.visible) {
-          for (let i = 0; i < crystalMeshes.length; i++) {
-            crystalMeshes[i].rotation.y += 0.02;
-          }
-        }
-        if (giftGroup.visible) {
-          for (let i = 0; i < giftMeshes.length; i++) {
-            giftMeshes[i].rotation.y += 0.012;
-          }
-        }
+        // Ornaments are children of treeGroup, keeping their rotation period 100% synced with the tree.
 
         if (treePulse > 0.01) {
           treePulse *= 0.92;
